@@ -102,6 +102,7 @@ type AuditContextValue = AuditState & {
   overlapGuideImageUri?: string;
   recaptureReferenceUri?: string;
   enableOrientationGyroValidation: boolean;
+  requiresStackEndOverlap: boolean;
   sideOverlapGuide?: { imageUri: string; direction: 'left' | 'right' };
   uploadUrl: string;
   setOrientation: (orientation: CaptureOrientation) => void;
@@ -440,6 +441,8 @@ export function AuditProvider({
                 )
               ]
             : undefined,
+      requiresStackEndOverlap: capturePattern === 'down-grid' && captureDirection === 'down' &&
+        Boolean(sideDirection && downImagesPerColumn && columnDownImageCount + 1 >= downImagesPerColumn),
       sideOverlapGuide:
         capturePattern === 'down-grid' &&
         captureDirection === 'down' &&
