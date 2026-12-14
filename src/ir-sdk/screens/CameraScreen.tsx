@@ -104,6 +104,7 @@ export function CameraScreen() {
     recaptureReferenceUri,
     enableOrientationGyroValidation,
     sideOverlapGuide,
+    requiresStackEndOverlap,
     setCaptureDirection,
   } = useAudit();
   const { hasPermission, requestPermission } = useCameraPermission();
@@ -671,7 +672,8 @@ export function CameraScreen() {
           const count = Number(inliers[1]);
           return count >= 9 && count / Number(inliers[2]) >= 0.25;
         });
-        strongerFraming = useMemoryFrames && !stronger && borderline ? usedCrop : undefined;
+        const repeatedMiss = !result.matches && consecutiveMisses % 3 === 1;
+        strongerFraming = useMemoryFrames && !stronger && (borderline || repeatedMiss) ? usedCrop : undefined;
         tryAlternateFraming = canCrop && !result.matches && !usingAlternate && strongerFraming === undefined;
         const tooMuchOverlap = result.overlapPercent > SHELF_MAX_LIVE_OVERLAP_PERCENT;
         const tooLittleForAutoCapture = result.overlapPercent < MIN_AUTO_CAPTURE_OVERLAP_PERCENT;
@@ -907,6 +909,20 @@ export function CameraScreen() {
             recordCameraEvent('capture-rejected', { shot, reason: 'missing-overlap-reference-or-direction' });
             setError('Overlap check unavailable. Reopen the camera and try again.');
             return;
+          }
+          if (requiresStackEndOverlap && sideOverlapGuide) {
+            nextStage('stackEndOverlap800');
+            const sideResult = await NativeIrSdk.checkShelfOverlap(
+              sideOverlapGuide.imageUri, photo.imageUri, sideOverlapGuide.direction,
+              SHELF_PANORAMA_MIN_OVERLAP_PERCENT, true, true
+            );
+            if (activeCapture.current !== shot) return;
+            recordCameraEvent('stack-end-overlap-result', { shot, ...sideResult });
+            if (!sideResult.matches) {
+              recordCameraEvent('capture-rejected', { shot, reason: 'stack-end-side-overlap' });
+              setError('Retake the last photo with more of the previous stack visible.');
+              return;
+            }
           }
         } catch (validationError) {
           recordCameraEvent('saved-overlap-error', { shot, message: cameraErrorSummary(validationError) });
